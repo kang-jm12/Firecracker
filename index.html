@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>불꽃놀이 물리 시뮬레이터</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Pretendard', system-ui, -apple-system, sans-serif;
+            touch-action: manipulation;
+        }
+        
+        /* Custom scrollbar for settings panel if needed */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(117, 102, 192, 0.5);
+            border-radius: 4px;
+        }
+
+        /* Glassmorphic backdrop styling */
+        .glass-panel {
+            background: rgba(20, 18, 38, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .glass-btn {
+            background: rgba(117, 102, 192, 0.25);
+            border: 1px solid rgba(117, 102, 192, 0.4);
+            transition: all 0.2s ease;
+        }
+        .glass-btn:hover {
+            background: rgba(117, 102, 192, 0.45);
+            border-color: rgba(150, 135, 225, 0.6);
+            transform: translateY(-1px);
+        }
+        .glass-btn:active {
+            transform: translateY(0);
+        }
+
+        .glass-btn-active {
+            background: #7566C0 !important;
+            border-color: #9585E0 !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 12px rgba(117, 102, 192, 0.5);
+        }
+
+        /* Custom Range Input Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-track {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 3px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #9585E0;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 8px rgba(117, 102, 192, 0.8);
+            border: 2px solid #ffffff;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between overflow-x-hidden selection:bg-[#7566C0] selection:text-white">
+
+    <!-- Top Header Overlay -->
+    <header class="w-full max-w-5xl mx-auto p-4 z-10">
+        <div class="glass-panel rounded-2xl p-4 shadow-xl border border-white/10 text-center relative overflow-hidden">
+            <div class="absolute -top-12 -left-12 w-32 h-32 bg-[#7566C0]/20 rounded-full blur-2xl"></div>
+            <div class="absolute -bottom-12 -right-12 w-32 h-32 bg-[#9585E0]/20 rounded-full blur-2xl"></div>
+            
+            <h1 class="text-xl sm:text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-purple-300 via-indigo-200 to-pink-300">
+                ✨ 불꽃놀이 물리 시뮬레이터
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed max-w-2xl mx-auto">
+                이 시뮬레이터는 중력과 공기 저항, 바람 속에서 불꽃이 그리는 <b>포물선 운동</b>과 <b>입자 폭발 물리 법칙</b>을 눈으로 아름답게 체험하도록 보여 줍니다.
+            </p>
+
+            <!-- Control Header Ribbon -->
+            <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs">
+                <!-- Sound Toggle Button -->
+                <button id="soundToggleBtn" class="glass-btn px-3 py-1.5 rounded-xl flex items-center gap-1.5 text-slate-200">
+                    <svg id="soundIconOn" class="w-4 h-4 text-purple-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                    <svg id="soundIconOff" class="w-4 h-4 text-slate-500 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path></svg>
+                    <span id="soundLabel">소리 켜짐</span>
+                </button>
+
+                <!-- Play/Pause -->
+                <button id="playPauseBtn" class="glass-btn px-3 py-1.5 rounded-xl flex items-center gap-1.5 text-slate-200">
+                    <svg id="pauseIcon" class="w-4 h-4 text-emerald-400" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                    <svg id="playIcon" class="w-4 h-4 text-emerald-400 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    <span id="playLabel">일시정지</span>
+                </button>
+
+                <!-- Reset Button -->
+                <button id="resetBtn" class="glass-btn px-3 py-1.5 rounded-xl flex items-center gap-1.5 text-slate-200">
+                    <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    <span>처음부터</span>
+                </button>
+
+                <!-- Speed Selector Buttons -->
+                <div class="flex items-center bg-slate-900/60 rounded-xl p-0.5 border border-white/10">
+                    <button data-speed="1" class="speed-btn glass-btn-active px-2.5 py-1 rounded-lg font-semibold text-xs">×1</button>
+                    <button data-speed="2" class="speed-btn text-slate-400 hover:text-white px-2.5 py-1 rounded-lg font-semibold text-xs">×2</button>
+                    <button data-speed="4" class="speed-btn text-slate-400 hover:text-white px-2.5 py-1 rounded-lg font-semibold text-xs">×4</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Canvas Simulation Area -->
+    <main class="relative flex-1 w-full max-w-5xl mx-auto my-2 px-2 flex flex-col items-center justify-center min-h-[360px] sm:min-h-[480px]">
+        <div id="canvasContainer" class="relative w-full h-full rounded-2xl overflow-hidden shadow-2xl border border-purple-500/20 bg-slate-950 flex-1 flex items-center justify-center">
+            <canvas id="fireworkCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+            
+            <!-- Touch Instruction Prompt Overlay -->
+            <div id="canvasHint" class="absolute pointer-events-none top-4 left-1/2 -translate-x-1/2 bg-slate-900/70 border border-purple-400/30 px-4 py-1.5 rounded-full text-xs text-purple-200 backdrop-blur-md transition-opacity duration-500 flex items-center gap-1.5 shadow-lg">
+                <span>✨ 화면의 밤하늘을 조작해 불꽃을 쏘아보세요!</span>
+            </div>
+        </div>
+    </main>
+
+    <!-- Bottom Controls & Physics Equations -->
+    <footer class="w-full max-w-5xl mx-auto p-4 z-10 space-y-3">
+        <!-- Main Controls Panel -->
+        <div class="glass-panel rounded-2xl p-4 shadow-xl border border-white/10 space-y-4">
+            <!-- Top Toggles & Shape Selection -->
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+                <!-- Motion Mode Selection -->
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-medium text-purple-300">낙하 방식:</span>
+                    <div class="flex bg-slate-900/80 rounded-xl p-1 border border-white/10">
+                        <button data-motion="normal" class="motion-btn glass-btn-active px-3 py-1 rounded-lg text-xs font-semibold">
+                            <span>포물선</span>
+                        </button>
+                        <button data-motion="weird" class="motion-btn text-slate-400 hover:text-white px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1">
+                            <span>🌀 이상한 궤도</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Shape Selection -->
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-medium text-purple-300">폭발 모양:</span>
+                    <div class="flex bg-slate-900/80 rounded-xl p-1 border border-white/10">
+                        <button data-shape="circle" class="shape-btn glass-btn-active px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1">
+                            <span>원형</span> <span>◯</span>
+                        </button>
+                        <button data-shape="heart" class="shape-btn text-slate-400 hover:text-white px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1">
+                            <span>하트</span> <span>♥</span>
+                        </button>
+                        <button data-shape="star" class="shape-btn text-slate-400 hover:text-white px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1">
+                            <span>별 모양</span> <span>★</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Trajectory Toggle -->
+                <label class="flex items-center gap-2 cursor-pointer select-none">
+                    <input type="checkbox" id="trajectoryToggle" class="sr-only peer" checked>
+                    <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#7566C0] relative"></div>
+                    <span class="text-xs font-medium text-slate-200">궤적 표시 켜기</span>
+                </label>
+            </div>
+
+            <!-- Sliders Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                <!-- Gravity Slider -->
+                <div class="bg-slate-900/40 p-2.5 rounded-xl border border-white/5 space-y-1.5">
+                    <div class="flex justify-between font-medium">
+                        <span class="text-slate-300">중력 (Gravity)</span>
+                        <span id="gravityVal" class="text-purple-300 font-bold">0.15</span>
+                    </div>
+                    <input type="range" id="gravitySlider" min="0.02" max="0.45" step="0.01" value="0.15" class="w-full">
+                </div>
+
+                <!-- Wind Slider -->
+                <div class="bg-slate-900/40 p-2.5 rounded-xl border border-white/5 space-y-1.5">
+                    <div class="flex justify-between font-medium">
+                        <span class="text-slate-300">바람 (Wind)</span>
+                        <span id="windVal" class="text-purple-300 font-bold">0.02</span>
+                    </div>
+                    <input type="range" id="windSlider" min="-0.25" max="0.25" step="0.01" value="0.02" class="w-full">
+                </div>
+
+                <!-- Power Slider -->
+                <div class="bg-slate-900/40 p-2.5 rounded-xl border border-white/5 space-y-1.5">
+                    <div class="flex justify-between font-medium">
+                        <span class="text-slate-300">폭발 세기 (Power)</span>
+                        <span id="powerVal" class="text-purple-300 font-bold">6.5</span>
+                    </div>
+                    <input type="range" id="powerSlider" min="3.0" max="12.0" step="0.5" value="6.5" class="w-full">
+                </div>
+
+                <!-- Trail Length Slider -->
+                <div class="bg-slate-900/40 p-2.5 rounded-xl border border-white/5 space-y-1.5">
+                    <div class="flex justify-between font-medium">
+                        <span class="text-slate-300">꼬리 길이 (Trail)</span>
+                        <span id="trailVal" class="text-purple-300 font-bold">0.85</span>
+                    </div>
+                    <input type="range" id="trailSlider" min="0.70" max="0.96" step="0.01" value="0.85" class="w-full">
+                </div>
+            </div>
+        </div>
+
+        <!-- Collapsible Physics Formula View -->
+        <details class="glass-panel rounded-2xl p-3 border border-white/10 text-xs text-slate-300 group">
+            <summary class="font-semibold text-purple-300 cursor-pointer flex items-center justify-between list-none">
+                <span class="flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 002-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                    📐 계산식 보기 (포물선 및 물리 연산 법칙)
+                </span>
+                <span class="text-slate-400 group-open:rotate-180 transition-transform duration-200">▼</span>
+            </summary>
+            <div class="mt-3 pt-3 border-t border-white/10 space-y-2 font-mono text-[11px] leading-relaxed text-purple-100/90 bg-slate-950/50 p-3 rounded-xl">
+                <p><span class="text-purple-400 font-bold">[위치 업데이트]</span> x<sub>t+1</sub> = x<sub>t</sub> + v<sub>x</sub>, &nbsp; y<sub>t+1</sub> = y<sub>t</sub> + v<sub>y</sub></p>
+                <p><span class="text-purple-400 font-bold">[가속도 반영]</span> v<sub>x</sub> = (v<sub>x</sub> + Wind) × Drag, &nbsp; v<sub>y</sub> = (v<sub>y</sub> + Gravity) × Drag</p>
+                <p><span class="text-purple-400 font-bold">[공기 저항 (Drag)]</span> 입자의 속도를 매 프레임 약 98%(0.98) 수준으로 감속시켜 완만히 정지시킵니다.</p>
+                <p><span class="text-purple-400 font-bold">[조절 매개변수]</span> 중력 acceleration(g) = <code id="eqGravity">0.15</code>, 바람 force(w) = <code id="eqWind">0.02</code>, 공기저항 = 0.985</p>
+            </div>
+        </details>
+
+        <!-- Footer Copyright -->
+        <div class="text-center text-[11px] text-slate-500 py-1">
+            이 시뮬레이터는 AI의 도움을 받아 만들었습니다
+        </div>
+    </footer>
+
+    <script>
+        // Web Audio API Sound Generator for Firework Sounds
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        this.ctx = new AudioContext();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playLaunch() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(180, now);
+                    osc.frequency.exponentialRampToValueAtTime(600, now + 0.3);
+
+                    gain.gain.setValueAtTime(0.05, now);
+                    gain.gain.linearRampToValueAtTime(0.15, now + 0.15);
+                    gain.gain.linearRampToValueAtTime(0.001, now + 0.35);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                } catch (e) {
+                    // Audio fallback safety
+                }
+            }
+
+            playExplosion() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                try {
+                    const now = this.ctx.currentTime;
+                    
+                    // White noise burst for explosion pop
+                    const bufferSize = this.ctx.sampleRate * 0.25;
+                    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                    const output = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        output[i] = Math.random() * 2 - 1;
+                    }
+
+                    const noise = this.ctx.createBufferSource();
+                    noise.buffer = buffer;
+
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(800, now);
+                    filter.frequency.exponentialRampToValueAtTime(100, now + 0.25);
+
+                    const gain = this.ctx.createGain();
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+                    noise.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    noise.start(now);
+                    noise.stop(now + 0.25);
+                } catch (e) {
+                    // Audio fallback safety
+                }
+            }
+        }
+
+        // Global Simulation State & Options
+        const audio = new SoundFX();
+        const state = {
+            gravity: 0.15,
+            wind: 0.02,
+            power: 6.5,
+            trail: 0.85,
+            shape: 'circle',
+            motionMode: 'normal', // 'normal' | 'weird'
+            showTrajectory: true,
+            isPaused: false,
+            speedMultiplier: 1,
+            reducedMotion: false
+        };
+
+        // DOM Element Cache
+        const canvas = document.getElementById('fireworkCanvas');
+        const ctx = canvas.getContext('2d');
+        const canvasContainer = document.getElementById('canvasContainer');
+
+        const gravitySlider = document.getElementById('gravitySlider');
+        const windSlider = document.getElementById('windSlider');
+        const powerSlider = document.getElementById('powerSlider');
+        const trailSlider = document.getElementById('trailSlider');
+
+        const gravityVal = document.getElementById('gravityVal');
+        const windVal = document.getElementById('windVal');
+        const powerVal = document.getElementById('powerVal');
+        const trailVal = document.getElementById('trailVal');
+
+        const eqGravity = document.getElementById('eqGravity');
+        const eqWind = document.getElementById('eqWind');
+
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+        const soundIconOn = document.getElementById('soundIconOn');
+        const soundIconOff = document.getElementById('soundIconOff');
+        const soundLabel = document.getElementById('soundLabel');
+
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const playIcon = document.getElementById('playIcon');
+        const pauseIcon = document.getElementById('pauseIcon');
+        const playLabel = document.getElementById('playLabel');
+        const resetBtn = document.getElementById('resetBtn');
+
+        const trajectoryToggle = document.getElementById('trajectoryToggle');
+        const canvasHint = document.getElementById('canvasHint');
+
+        // Color Palettes (Pastel and vibrant fireworks colors)
+        const colors = [
+            '#FF9AA2', '#FFB7B2', '#FFDAC1', '#E2F0CB', '#B5EAD7', '#C7CEEA',
+            '#F6A6FF', '#9EBAFF', '#7566C0', '#F8B195', '#F67280', '#C06C84'
+        ];
+
+        function getRandomColor() {
+            return colors[Math.floor(Math.random() * colors.length)];
+        }
+
+        // Particle System Classes
+        class Rocket {
+            constructor(startX, startY, targetX, targetY) {
+                this.x = startX;
+                this.y = startY;
+                this.startX = startX;
+                this.startY = startY;
+                this.targetX = targetX;
+                this.targetY = targetY;
+
+                // Physics initial calculations
+                const dx = targetX - startX;
+                const dy = targetY - startY;
+
+                const distance = Math.hypot(dx, dy);
+                this.flightSteps = Math.max(30, Math.min(70, Math.floor(distance / 12)));
+                this.currentStep = 0;
+
+                this.vx = dx / this.flightSteps;
+                this.vy = (dy - 0.5 * state.gravity * Math.pow(this.flightSteps, 2)) / this.flightSteps;
+
+                // Unique wobble phase for weird motion mode
+                this.wobblePhase = Math.random() * Math.PI * 2;
+                this.wobbleFreq = 0.2 + Math.random() * 0.3;
+
+                this.path = [{ x: this.x, y: this.y }];
+                this.exploded = false;
+                this.color = '#FFF3B0';
+
+                audio.playLaunch();
+            }
+
+            update() {
+                if (this.exploded) return;
+
+                this.path.push({ x: this.x, y: this.y });
+                if (this.path.length > 15) this.path.shift();
+
+                this.vx += state.wind * 0.3;
+                this.vy += state.gravity;
+
+                // Applied weird sway acceleration for rocket if weird mode active
+                if (state.motionMode === 'weird') {
+                    this.wobblePhase += this.wobbleFreq * state.speedMultiplier;
+                    this.vx += Math.sin(this.wobblePhase) * 0.8;
+                }
+
+                this.x += this.vx * state.speedMultiplier;
+                this.y += this.vy * state.speedMultiplier;
+
+                this.currentStep += state.speedMultiplier;
+
+                if (this.currentStep >= this.flightSteps || this.vy >= 0.5) {
+                    this.explode();
+                }
+            }
+
+            explode() {
+                this.exploded = true;
+                audio.playExplosion();
+
+                const particleCount = 60 + Math.floor(state.power * 8);
+                const explosionColor = getRandomColor();
+
+                for (let i = 0; i < particleCount; i++) {
+                    let vx = 0;
+                    let vy = 0;
+                    const speed = (Math.random() * 0.6 + 0.4) * state.power;
+
+                    if (state.shape === 'circle') {
+                        const angle = (Math.PI * 2 * i) / particleCount;
+                        vx = Math.cos(angle) * speed;
+                        vy = Math.sin(angle) * speed;
+                    } else if (state.shape === 'heart') {
+                        const t = (Math.PI * 2 * i) / particleCount;
+                        // Heart curve parametric formula
+                        const x = 16 * Math.pow(Math.sin(t), 3);
+                        const y = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
+                        const factor = speed * 0.08;
+                        vx = x * factor;
+                        vy = y * factor;
+                    } else if (state.shape === 'star') {
+                        const angle = (Math.PI * 2 * i) / particleCount;
+                        // 5-point Star modulation factor
+                        const r = 0.5 + 0.5 * Math.abs(Math.sin(angle * 2.5));
+                        vx = Math.cos(angle) * speed * r;
+                        vy = Math.sin(angle) * speed * r;
+                    }
+
+                    particles.push(new Particle(this.x, this.y, vx, vy, explosionColor));
+                }
+            }
+
+            draw() {
+                if (this.exploded) return;
+
+                // Trajectory Guide Line
+                if (state.showTrajectory) {
+                    ctx.beginPath();
+                    ctx.strokeStyle = 'rgba(149, 133, 224, 0.25)';
+                    ctx.setLineDash([4, 4]);
+                    ctx.moveTo(this.startX, this.startY);
+                    ctx.quadraticCurveTo((this.startX + this.targetX) / 2, this.startY - 100, this.targetX, this.targetY);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+
+                // Rocket Tail Trail
+                ctx.beginPath();
+                ctx.strokeStyle = 'rgba(255, 235, 170, 0.6)';
+                ctx.lineWidth = 2;
+                for (let i = 0; i < this.path.length - 1; i++) {
+                    ctx.moveTo(this.path[i].x, this.path[i].y);
+                    ctx.lineTo(this.path[i+1].x, this.path[i+1].y);
+                }
+                ctx.stroke();
+
+                // Rocket Spark Head
+                ctx.beginPath();
+                ctx.fillStyle = '#FFFFFF';
+                ctx.arc(this.x, this.y, 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        class Particle {
+            constructor(x, y, vx, vy, color) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.color = color;
+                this.alpha = 1.0;
+                this.decay = Math.random() * 0.012 + 0.008;
+                this.path = [{ x: this.x, y: this.y }];
+
+                // Vortex / Spiral dynamics parameters for 'weird' mode
+                this.angle = Math.atan2(vy, vx);
+                this.spinSpeed = (Math.random() - 0.5) * 0.25;
+                this.speed = Math.hypot(vx, vy);
+                this.wobblePhase = Math.random() * Math.PI * 2;
+            }
+
+            update() {
+                this.path.push({ x: this.x, y: this.y });
+                const maxTrailLength = Math.floor((1.05 - state.trail) * 60);
+                if (this.path.length > maxTrailLength) {
+                    this.path.shift();
+                }
+
+                if (state.motionMode === 'weird') {
+                    // Weird motion: Spiral swirl + sinusoidal chaotic force
+                    this.wobblePhase += 0.15 * state.speedMultiplier;
+                    this.angle += this.spinSpeed * state.speedMultiplier;
+                    this.speed *= 0.98; // Drag
+
+                    this.vx = Math.cos(this.angle) * this.speed + Math.sin(this.wobblePhase) * 0.6 + state.wind;
+                    this.vy += state.gravity * 0.8;
+                } else {
+                    // Standard Parabolic motion calculations
+                    this.vx += state.wind;
+                    this.vy += state.gravity;
+                    this.vx *= 0.985;
+                    this.vy *= 0.985;
+                }
+
+                this.x += this.vx * state.speedMultiplier;
+                this.y += this.vy * state.speedMultiplier;
+
+                this.alpha -= this.decay * state.speedMultiplier;
+            }
+
+            draw() {
+                if (this.alpha <= 0) return;
+
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, this.alpha);
+
+                // Particle Tail
+                if (this.path.length > 1) {
+                    ctx.beginPath();
+                    ctx.strokeStyle = this.color;
+                    ctx.lineWidth = 1.8;
+                    for (let i = 0; i < this.path.length - 1; i++) {
+                        ctx.moveTo(this.path[i].x, this.path[i].y);
+                        ctx.lineTo(this.path[i+1].x, this.path[i+1].y);
+                    }
+                    ctx.stroke();
+                }
+
+                // Particle Head Glow
+                ctx.beginPath();
+                ctx.fillStyle = this.color;
+                ctx.arc(this.x, this.y, 2, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        // Global Arrays for Active Simulation Objects
+        let rockets = [];
+        let particles = [];
+
+        // Resize Canvas to parent container seamlessly
+        function resizeCanvas() {
+            canvas.width = canvasContainer.clientWidth;
+            canvas.height = canvasContainer.clientHeight;
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Check Accessibility preference (Reduced Motion)
+        function checkReducedMotion() {
+            const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+            state.reducedMotion = mediaQuery.matches;
+        }
+        checkReducedMotion();
+
+        // Launch Fireworks at Target Screen Coordinates
+        function launchFirework(targetX, targetY) {
+            // Launch rocket from bottom center area
+            const startX = canvas.width / 2 + (Math.random() * 120 - 60);
+            const startY = canvas.height - 10;
+            rockets.push(new Rocket(startX, startY, targetX, targetY));
+
+            // Hide instruction banner after initial tap
+            if (canvasHint) {
+                canvasHint.style.opacity = '0';
+            }
+        }
+
+        // Auto Demo Launch for Initial Open
+        function autoLaunchInitial() {
+            if (state.reducedMotion) return; // Do not auto launch if reduced motion is requested
+
+            setTimeout(() => launchFirework(canvas.width * 0.3, canvas.height * 0.35), 400);
+            setTimeout(() => launchFirework(canvas.width * 0.7, canvas.height * 0.28), 900);
+            setTimeout(() => launchFirework(canvas.width * 0.5, canvas.height * 0.2), 1400);
+        }
+
+        // Main Animation Loop
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (state.isPaused) return;
+
+            // Semi-transparent background refresh for trail motion blur effect
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Update & Render Rockets
+            for (let i = rockets.length - 1; i >= 0; i--) {
+                rockets[i].update();
+                rockets[i].draw();
+                if (rockets[i].exploded) {
+                    rockets.splice(i, 1);
+                }
+            }
+
+            // Update & Render Explosion Sparks
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                particles[i].draw();
+                if (particles[i].alpha <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+        }
+
+        // Event Handlers Setup & Sync
+        function initEvents() {
+            // Canvas Interaction Handler (Click / Touch)
+            function handlePointerLaunch(e) {
+                const rect = canvas.getBoundingClientRect();
+                const x = (e.clientX || (e.touches && e.touches[0].clientX)) - rect.left;
+                const y = (e.clientY || (e.touches && e.touches[0].clientY)) - rect.top;
+                
+                audio.init(); // Initialize audio context on first user touch gesture
+                launchFirework(x, y);
+            }
+
+            canvas.addEventListener('mousedown', handlePointerLaunch);
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                handlePointerLaunch(e);
+            }, { passive: false });
+
+            // Slider Listeners with Real-time Parameter Reflection
+            gravitySlider.addEventListener('input', (e) => {
+                state.gravity = parseFloat(e.target.value);
+                gravityVal.textContent = state.gravity.toFixed(2);
+                eqGravity.textContent = state.gravity.toFixed(2);
+            });
+
+            windSlider.addEventListener('input', (e) => {
+                state.wind = parseFloat(e.target.value);
+                windVal.textContent = state.wind.toFixed(2);
+                eqWind.textContent = state.wind.toFixed(2);
+            });
+
+            powerSlider.addEventListener('input', (e) => {
+                state.power = parseFloat(e.target.value);
+                powerVal.textContent = state.power.toFixed(1);
+            });
+
+            trailSlider.addEventListener('input', (e) => {
+                state.trail = parseFloat(e.target.value);
+                trailVal.textContent = state.trail.toFixed(2);
+            });
+
+            // Motion Mode Selector Buttons
+            document.querySelectorAll('.motion-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.motion-btn').forEach(b => {
+                        b.classList.remove('glass-btn-active');
+                        b.classList.add('text-slate-400');
+                    });
+                    btn.classList.add('glass-btn-active');
+                    btn.classList.remove('text-slate-400');
+                    state.motionMode = btn.dataset.motion;
+                });
+            });
+
+            // Shape Selector Buttons
+            document.querySelectorAll('.shape-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.shape-btn').forEach(b => {
+                        b.classList.remove('glass-btn-active');
+                        b.classList.add('text-slate-400');
+                    });
+                    btn.classList.add('glass-btn-active');
+                    btn.classList.remove('text-slate-400');
+                    state.shape = btn.dataset.shape;
+                });
+            });
+
+            // Trajectory Toggle
+            trajectoryToggle.addEventListener('change', (e) => {
+                state.showTrajectory = e.target.checked;
+            });
+
+            // Sound Toggle
+            soundToggleBtn.addEventListener('click', () => {
+                audio.enabled = !audio.enabled;
+                if (audio.enabled) {
+                    soundIconOn.classList.remove('hidden');
+                    soundIconOff.classList.add('hidden');
+                    soundLabel.textContent = '소리 켜짐';
+                } else {
+                    soundIconOn.classList.add('hidden');
+                    soundIconOff.classList.remove('hidden');
+                    soundLabel.textContent = '소리 끔';
+                }
+            });
+
+            // Play / Pause Toggle
+            playPauseBtn.addEventListener('click', () => {
+                state.isPaused = !state.isPaused;
+                if (state.isPaused) {
+                    playIcon.classList.remove('hidden');
+                    pauseIcon.classList.add('hidden');
+                    playLabel.textContent = '재생';
+                } else {
+                    playIcon.classList.add('hidden');
+                    pauseIcon.classList.remove('hidden');
+                    playLabel.textContent = '일시정지';
+                }
+            });
+
+            // Reset Simulation Button
+            resetBtn.addEventListener('click', () => {
+                rockets = [];
+                particles = [];
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                autoLaunchInitial();
+            });
+
+            // Speed Selector Buttons
+            document.querySelectorAll('.speed-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.speed-btn').forEach(b => {
+                        b.classList.remove('glass-btn-active');
+                        b.classList.add('text-slate-400');
+                    });
+                    btn.classList.add('glass-btn-active');
+                    btn.classList.remove('text-slate-400');
+                    state.speedMultiplier = parseFloat(btn.dataset.speed);
+                });
+            });
+        }
+
+        // Window Load Initializer
+        window.onload = function () {
+            initEvents();
+            animate();
+            autoLaunchInitial();
+        };
+    </script>
+</body>
+</html>
